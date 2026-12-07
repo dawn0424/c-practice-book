@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>C 练习本</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#17191d; --panel:#1f2228; --panel2:#252a31; --line:#31373f;
+    --text:#d8dee6; --dim:#7d8794; --accent:#5eead4; --accent2:#38bdf8;
+    --warn:#fbbf24; --err:#f87171; --ok:#4ade80; --purple:#c084fc;
+    --c0:#21262d; --c1:#0e4429; --c2:#006d32; --c3:#26a641; --c4:#39d353;
+  }
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--text); overflow:hidden;
+    font:14px/1.6 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;
+    display:flex; flex-direction:column;
+  }
+
+  header{
+    height:46px; flex:0 0 46px; display:flex; align-items:center; gap:14px;
+    padding:0 16px; background:var(--panel); border-bottom:1px solid var(--line);
+  }
+  .logo{font-weight:600; letter-spacing:.5px; color:var(--accent); font-size:14px}
+  .logo span{color:var(--dim); font-weight:400; font-size:12px; margin-left:6px}
+  .spacer{flex:1}
+  .tabs{display:flex; gap:4px; background:#15171b; padding:3px; border-radius:7px;
+    border:1px solid var(--line)}
+  .tabs button{background:transparent; border:0; padding:4px 14px; font-size:13px;
+    color:var(--dim); border-radius:5px}
+  .tabs button.on{background:var(--panel2); color:var(--accent)}
+  .hint{font-size:12px; color:var(--dim)}
+  .hint b{color:var(--dim); background:var(--panel2); border:1px solid var(--line);
+    border-radius:4px; padding:1px 5px; font-weight:500; font-family:ui-monospace,Menlo,monospace}
+
+  button{
+    font:inherit; font-size:13px; color:var(--text); background:var(--panel2);
+    border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer;
+    transition:.15s;
+  }
+  button:hover{background:#2f353e; border-color:#414954}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--accent); color:#0b2622; border-color:var(--accent); font-weight:600}
+  button.primary:hover{background:#7ff0dc}
+  button.ghost{background:transparent}
+  button.small{padding:4px 9px; font-size:12px}
+  button:disabled{opacity:.45; cursor:not-allowed}
+
+  main{flex:1; display:flex; min-height:0}
+  .view{flex:1; display:flex; min-height:0; width:100%}
+  .hidden{display:none !important}
+
+  /* ---------- 左：目录 ---------- */
+  aside{
+    width:272px; flex:0 0 272px; background:var(--panel); border-right:1px solid var(--line);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .aside-head{
+    padding:9px 12px; display:flex; align-items:center; gap:8px;
+    border-bottom:1px solid var(--line); font-size:12px; color:var(--dim);
+  }
+  #search{
+    margin:8px 10px; padding:5px 9px; background:#15171b; border:1px solid var(--line);
+    border-radius:6px; color:var(--text); font:inherit; font-size:13px; outline:0;
+  }
+  #search:focus{border-color:#3f6a75}
+  #topicFilter{display:flex; flex-wrap:wrap; gap:5px; padding:0 10px 8px}
+  .chip{
+    font-size:11px; padding:2px 8px; border-radius:20px; cursor:pointer;
+    background:var(--panel2); border:1px solid var(--line); color:var(--dim);
+    white-space:nowrap; transition:.15s;
+  }
+  .chip:hover{border-color:#4a5560; color:var(--text)}
+  .chip.on{background:#1e3a44; border-color:#2f6c78; color:var(--accent)}
+  .chip .x{margin-left:4px; opacity:.6}
+  #files{flex:1; overflow-y:auto; padding:4px 6px 10px}
+  .item{
+    padding:7px 10px; border-radius:6px; cursor:pointer; margin-bottom:2px;
+    border:1px solid transparent;
+  }
+  .item:hover{background:var(--panel2)}
+  .item.active{background:#20343a; border-color:#2f5c66}
+  .item .n{font-size:13px; color:var(--text); display:flex; align-items:center; gap:6px}
+  .item.active .n{color:var(--accent)}
+  .item .n .t{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .item .done{color:var(--ok); flex:0 0 auto}
+  .item .m{font-size:11px; color:var(--dim); margin-top:3px; display:flex; gap:8px;
+    align-items:center; flex-wrap:wrap}
+  .item .runs{color:var(--accent2)}
+  .item .tg{color:var(--purple); font-size:10px; border:1px solid #4b3a63;
+    border-radius:3px; padding:0 4px}
+  .empty{color:var(--dim); font-size:13px; text-align:center; padding:30px 12px; line-height:1.8}
+
+  /* ---------- 中：编辑器 ---------- */
+  .editor{flex:1; display:flex; flex-direction:column; min-width:0}
+  .ed-head{
+    height:38px; flex:0 0 38px; display:flex; align-items:center; gap:10px;
+    padding:0 12px; border-bottom:1px solid var(--line); background:var(--panel);
+  }
+  #fname{font-family:ui-monospace,Menlo,monospace; font-size:13px; color:var(--accent)}
+  .dot{width:7px; height:7px; border-radius:50%; background:transparent}
+  .dot.dirty{background:var(--warn)}
+  .ed-wrap{flex:1; display:flex; min-height:0; position:relative; background:#15171b}
+
+  /* 编辑器顶部模式切换 */
+  .ed-tabs{display:flex; gap:3px; background:#15171b; padding:2px;
+    border-radius:6px; border:1px solid var(--line); flex:0 0 auto}
+  .ed-tabs button{background:transparent; border:0; padding:3px 11px; font-size:12px;
+    color:var(--dim); border-radius:4px; cursor:pointer; font:inherit; font-size:12px}
+  .ed-tabs button.on{background:var(--panel2); color:var(--accent)}
+
+  /* 草稿本 */
+  .scratch{flex:1; display:flex; flex-direction:column; min-height:0}
+  .scratch.hidden{display:none}
+  #wrapFormal.hidden{display:none}
+  .scratch-bar{
+    height:32px; flex:0 0 32px; display:flex; align-items:center; gap:9px;
+    padding:0 12px; background:#181c22; border-bottom:1px solid var(--line);
+    font-size:12px;
+  }
+  .scratch-bar .sk{color:var(--warn); font-weight:600}
+  .scratch-bar .sd{color:var(--dim); overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; max-width:42%}
+  .scratch-foot{
+    height:38px; flex:0 0 38px; display:flex; align-items:center; gap:10px;
+    padding:0 12px; background:#181c22; border-top:1px solid var(--line);
+    font-size:12px;
+  }
+  .scratch-foot .sk-tip{color:#5f6d7a; font-size:11px}
+  .scratch-foot .sk-stat{color:var(--dim); font-size:11px}
+  #scratch{
+    flex:1; padding:14px 16px; border:0; outline:0; resize:none;
+    background:#14171b; color:#cfd8e3;
+    font:13px/21px ui-monospace,Menlo,monospace;
+    tab-size:4; white-space:pre; overflow:auto;
+  }
+  #scratchLines{
+    flex:0 0 auto; width:48px; padding:14px 8px 14px 0; text-align:right;
+    font:13px/21px ui-monospace,Menlo,monospace; color:#4a525d;
+    overflow:hidden; user-select:none; border-right:1px solid #22262c;
+    background:#14171b;
+  }
+  #lines{
+    flex:0 0 auto; width:48px; padding:14px 8px 14px 0; text-align:right;
+    font:13px/21px ui-monospace,Menlo,monospace; color:#4a525d;
+    overflow:hidden; user-select:none; border-right:1px solid #22262c;
+  }
+  #code{
+    flex:1; padding:14px 16px; border:0; outline:0; resize:none; background:transparent;
+    color:#cfd8e3; font:13px/21px ui-monospace,Menlo,monospace;
+    tab-size:4; white-space:pre; overflow:auto;
+  }
+
+  /* ---------- 右：笔记 + 运行 ---------- */
+  .runner{
+    width:390px; flex:0 0 390px; border-left:1px solid var(--line); background:var(--panel);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .sec-head{
+    height:34px; flex:0 0 34px; display:flex; align-items:center; gap:8px;
+    padding:0 12px; border-bottom:1px solid var(--line); font-size:12px;
+    color:var(--dim); letter-spacing:.5px; cursor:pointer; user-select:none;
+  }
+  .sec-head:hover{color:var(--text)}
+  .sec-head .arw{font-size:10px; transition:.2s; display:inline-block}
+  .sec-head.cl .arw{transform:rotate(-90deg)}
+  .sec-body{padding:10px 12px; border-bottom:1px solid var(--line)}
+  .sec-body.cl{display:none}
+
+  .fld{margin-bottom:9px}
+  .fld label{display:block; font-size:11px; color:var(--dim); margin-bottom:4px}
+  .fld input[type=text], .fld textarea{
+    width:100%; background:#15171b; border:1px solid var(--line); border-radius:6px;
+    color:var(--text); font:inherit; font-size:13px; padding:6px 9px; outline:0;
+    resize:vertical;
+  }
+  .fld input[type=text]:focus, .fld textarea:focus{border-color:#3f6a75}
+  #note{min-height:88px; line-height:1.55; font-size:13px}
+
+  .tg-pick{display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px}
+  .tg-pick .chip{font-size:11px}
+  .add-tg{display:flex; gap:5px}
+  .add-tg input{flex:1; background:#15171b; border:1px solid var(--line); border-radius:5px;
+    color:var(--text); font:inherit; font-size:12px; padding:4px 8px; outline:0}
+  .add-tg button{padding:4px 9px; font-size:12px}
+
+  .done-row{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim)}
+  .done-row input{width:15px; height:15px; accent-color:#4ade80; cursor:pointer}
+
+  #stdin{
+    flex:0 0 84px; margin:8px 10px; padding:8px 10px; border-radius:6px;
+    background:#15171b; border:1px solid var(--line); color:var(--text); resize:none;
+    font:13px/20px ui-monospace,Menlo,monospace; outline:0;
+  }
+  #stdin:focus{border-color:#3f6a75}
+  .out-head{
+    height:34px; flex:0 0 34px; display:flex; align-items:center; gap:10px;
+    padding:0 12px; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    font-size:12px; color:var(--dim);
+  }
+  #status{font-size:12px; margin-left:auto}
+  .s-ok{color:var(--ok)} .s-err{color:var(--err)} .s-run{color:var(--warn)}
+  #out{
+    flex:1; overflow:auto; padding:12px 14px; background:#131518; min-height:60px;
+    font:13px/1.5 ui-monospace,Menlo,monospace; white-space:pre-wrap; word-break:break-word;
+  }
+  #out .ph{color:#4d5761}
+  .blk-err{color:#fca5a5}
+  .blk-out{color:#c9e8dd}
+
+  /* 中文错误解释卡片 */
+  .zh-help{
+    margin-top:14px; border:1px solid #3a4a56; border-radius:9px;
+    background:#171d23; overflow:hidden;
+  }
+  .zh-help .hd{
+    padding:8px 13px; background:#1c252d; border-bottom:1px solid #2a3742;
+    font-size:12px; color:#8fd6cb; display:flex; align-items:center; gap:7px;
+  }
+  .zh-help .bd{padding:11px 14px}
+  .zh-item{
+    padding:11px 0; border-bottom:1px dashed #253039;
+    display:flex; gap:11px; align-items:flex-start;
+  }
+  .zh-item:last-child{border-bottom:0; padding-bottom:2px}
+  .zh-item:first-child{padding-top:2px}
+  .zh-ico{
+    flex:0 0 20px; width:20px; height:20px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:700; margin-top:1px;
+  }
+  .zh-ico.e{background:#4a2020; color:#fca5a5; border:1px solid #7f3333}
+  .zh-ico.w{background:#3d3116; color:#fbbf24; border:1px solid #6b5426}
+  .zh-main{flex:1; min-width:0}
+  .zh-line{font-size:13px; color:#dbe4ed; line-height:1.65}
+  .zh-line b{color:#fca5a5; font-weight:600}
+  .zh-line.warn b{color:#fbbf24}
+  .zh-code{
+    margin-top:6px; font:12px/1.55 ui-monospace,Menlo,monospace;
+    background:#0f1317; border:1px solid #232d36; border-radius:5px;
+    padding:6px 9px; color:#8fa6bd; white-space:pre-wrap; word-break:break-all;
+  }
+  .zh-code .arw{color:#fca5a5}
+  .zh-tip{
+    margin-top:7px; font-size:12px; color:#8db8b0; line-height:1.65;
+    padding-left:9px; border-left:2px solid #2f6c78;
+  }
+  .zh-tip .k{color:#5eead4}
+  .zh-more{font-size:12px; color:#5f6d7a; margin-top:9px; text-align:center}
+  .tag{display:inline-block; font-size:11px; padding:1px 6px; border-radius:3px;
+    border:1px solid var(--line); color:var(--dim); margin-bottom:6px}
+  .tag.e{border-color:#5c2b2b; color:#fca5a5}
+  .foot{
+    padding:8px 10px; border-top:1px solid var(--line); display:flex; gap:8px; align-items:center;
+  }
+  .foot .grow{flex:1}
+  .stat{font-size:12px; color:var(--dim)}
+
+  /* ---------- 打卡页 ---------- */
+  #viewHeat{display:block; overflow-y:auto; padding:26px 32px 40px}
+  .heat-inner{max-width:1000px; margin:0 auto}
+  .page-title{font-size:19px; font-weight:600; margin-bottom:4px}
+  .page-sub{font-size:13px; color:var(--dim); margin-bottom:22px}
+
+  .cards{display:flex; gap:14px; margin-bottom:26px; flex-wrap:wrap}
+  .card{
+    flex:1; min-width:150px; background:var(--panel); border:1px solid var(--line);
+    border-radius:10px; padding:14px 16px;
+  }
+  .card .k{font-size:12px; color:var(--dim); margin-bottom:6px}
+  .card .v{font-size:26px; font-weight:600; color:var(--accent); line-height:1.2}
+  .card .v small{font-size:13px; color:var(--dim); font-weight:400; margin-left:3px}
+  .card.fire .v{color:var(--warn)}
+
+  .heat-box{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:18px 20px 14px; overflow-x:auto;
+  }
+  .heat-head{display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:13px}
+  .heat-head .grow{flex:1}
+  .months{position:relative; height:15px; margin-left:26px; font-size:11px; color:var(--dim)}
+  .months span{position:absolute; top:0}
+  .grid-wrap{display:flex; gap:4px}
+  .wd{display:flex; flex-direction:column; gap:3px; font-size:10px; color:var(--dim);
+    width:22px; padding-top:0}
+  .wd div{height:13px; line-height:13px}
+  .grid{display:flex; gap:3px}
+  .col{display:flex; flex-direction:column; gap:3px}
+  .cell{
+    width:13px; height:13px; border-radius:2px; background:var(--c0);
+    position:relative; cursor:default;
+  }
+  .cell.today{outline:1.5px solid var(--accent); outline-offset:1px}
+  .l0{background:var(--c0)} .l1{background:var(--c1)} .l2{background:var(--c2)}
+  .l3{background:var(--c3)} .l4{background:var(--c4)}
+  .legend{display:flex; align-items:center; gap:5px; font-size:11px; color:var(--dim);
+    margin-top:12px; justify-content:flex-end}
+  .legend .cell{cursor:default}
+
+  .goal-row{display:flex; align-items:center; gap:10px; font-size:13px; color:var(--dim);
+    margin-top:16px}
+  .goal-row input{
+    width:64px; background:#15171b; border:1px solid var(--line); border-radius:6px;
+    color:var(--text); font:inherit; font-size:13px; padding:5px 8px; outline:0; text-align:center;
+  }
+  .topic-cloud{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .topic-cloud .chip{font-size:12px; padding:4px 11px}
+  .topic-cloud .chip b{color:var(--accent2); font-weight:500; margin-left:5px}
+
+  /* ---------- 宠物 ---------- */
+  .pet-box{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:20px 22px; margin-bottom:22px; display:flex; gap:22px; align-items:center;
+    position:relative; overflow:hidden;
+  }
+  .pet-box.happy{background:linear-gradient(135deg,#1f2228,#1c2f2b); border-color:#2f5c50}
+  .pet-box.warn{background:linear-gradient(135deg,#1f2228,#322a1c); border-color:#6b5426}
+  .pet-box.danger{background:linear-gradient(135deg,#1f2228,#331e1e); border-color:#7f3333}
+  .pet-box.gone{background:linear-gradient(135deg,#1a1c20,#24262b); border-color:#3d4249}
+
+  .pet-pic{
+    width:110px; height:110px; flex:0 0 110px; border-radius:14px; position:relative;
+    background:#15171b; border:1px solid var(--line); overflow:hidden;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .pet-pic img{width:100%; height:100%; object-fit:cover; display:block}
+  .pet-pic .ph{font-size:40px; opacity:.85}
+  .pet-pic .cam{
+    position:absolute; inset:auto 0 0 0; background:rgba(0,0,0,.62); color:#dfe6ee;
+    font-size:11px; text-align:center; padding:3px 0; opacity:0; transition:.15s;
+  }
+  .pet-pic:hover .cam{opacity:1}
+  .pet-pic.gone img{filter:grayscale(1) brightness(.55)}
+
+  .pet-info{flex:1; min-width:0}
+  .pet-name{font-size:20px; font-weight:600; display:flex; align-items:center; gap:9px;
+    margin-bottom:4px}
+  .pet-name .face{font-size:24px}
+  .pet-name .pen{font-size:12px; color:var(--dim); cursor:pointer; font-weight:400;
+    padding:2px 6px; border-radius:4px}
+  .pet-name .pen:hover{background:var(--panel2); color:var(--text)}
+  .pet-mood{font-size:13px; color:var(--dim); margin-bottom:10px}
+
+  .bars{display:flex; flex-direction:column; gap:7px; max-width:430px}
+  .bar-row{display:flex; align-items:center; gap:9px; font-size:12px; color:var(--dim)}
+  .bar-row .lb{width:34px; flex:0 0 34px}
+  .bar{flex:1; height:8px; background:#15171b; border-radius:5px; overflow:hidden;
+    border:1px solid var(--line)}
+  .bar i{display:block; height:100%; border-radius:4px; transition:width .35s}
+  .bar.hunger i{background:linear-gradient(90deg,#f87171,#fbbf24)}
+  .bar.full i{background:linear-gradient(90deg,#34d399,#4ade80)}
+  .bar-row .num{width:44px; text-align:right; color:var(--text); font-size:12px}
+
+  .pet-actions{display:flex; flex-direction:column; gap:8px; flex:0 0 auto;
+    align-items:stretch; min-width:132px}
+  .pet-actions .food-big{text-align:center; font-size:12px; color:var(--dim);
+    margin-bottom:2px}
+  .pet-actions .food-big b{color:var(--accent); font-size:20px; font-weight:600}
+  .pet-actions button{white-space:nowrap}
+  .pet-actions button.feed{background:#2b6b52; border-color:#358067; color:#d5f5e5}
+  .pet-actions button.feed:hover:not(:disabled){background:#34805f}
+  .pet-alert{
+    font-size:12px; color:#fbbf24; background:#332a17; border:1px solid #6b5426;
+    border-radius:6px; padding:5px 9px; margin-top:10px; display:inline-block;
+  }
+  .pet-alert.bad{color:#fca5a5; background:#3a1d1d; border-color:#7f3333}
+  .pet-gone-note{font-size:13px; color:#9aa4b0; margin-top:8px; line-height:1.7}
+
+  @media (max-width: 880px){
+    .pet-box{flex-wrap:wrap}
+  }
+
+  .item.child{padding-left:22px; border-left:2px solid #2a3138; margin-left:10px;
+    border-radius:0 6px 6px 0}
+  .item.child .n .t{font-size:12.5px}
+  .item .badge{font-size:10px; color:var(--accent2); border:1px solid #2b5266;
+    border-radius:3px; padding:0 4px; flex:0 0 auto}
+
+  /* 加练面板 */
+  .gen-mask{
+    position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:300;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .gen-mask.hidden{display:none}
+  .gen-box{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    width:min(760px,100%); max-height:86vh; display:flex; flex-direction:column;
+    box-shadow:0 18px 50px rgba(0,0,0,.6);
+  }
+  .gen-head{
+    padding:14px 18px; border-bottom:1px solid var(--line); display:flex;
+    align-items:center; gap:10px;
+  }
+  .gen-head .t{font-size:15px; font-weight:600}
+  .gen-head .sub{font-size:12px; color:var(--dim)}
+  .gen-ctrl{
+    padding:12px 18px; border-bottom:1px solid var(--line); display:flex;
+    gap:14px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--dim);
+  }
+  .gen-ctrl select, .gen-ctrl input[type=number]{
+    background:#15171b; border:1px solid var(--line); border-radius:6px;
+    color:var(--text); font:inherit; font-size:13px; padding:5px 8px; outline:0;
+  }
+  .gen-list{flex:1; overflow-y:auto; padding:14px 18px}
+  .gen-item{
+    background:#15171b; border:1px solid var(--line); border-radius:9px;
+    padding:13px 15px; margin-bottom:11px; position:relative; transition:.15s;
+  }
+  .gen-item.picked{border-color:#2f6c78; background:#161f22}
+  .gen-item.unpicked{opacity:.55}
+  .gen-item .gt{font-size:14px; font-weight:600; color:var(--accent); margin-bottom:6px;
+    padding-right:26px}
+  .gen-pick{
+    position:absolute; top:12px; right:13px; width:18px; height:18px; cursor:pointer;
+    accent-color:#5eead4;
+  }
+  .gen-all{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--dim);
+    cursor:pointer; user-select:none}
+  .gen-all input{width:15px; height:15px; accent-color:#5eead4; cursor:pointer}
+  .gen-item .gmeta{font-size:11px; color:var(--dim); margin-bottom:9px; display:flex;
+    gap:10px; flex-wrap:wrap}
+  .gen-item .gmeta .bad{color:#fbbf24}
+  .gen-item .gs{font-size:13px; line-height:1.7; white-space:pre-wrap; color:#c3ccd6}
+  .gen-item .gsample{
+    margin-top:9px; font:12px/1.6 ui-monospace,Menlo,monospace;
+    background:#0f1114; border:1px solid #22262c; border-radius:6px; padding:9px 11px;
+    color:#9fb3c8; white-space:pre-wrap; max-height:150px; overflow:auto;
+  }
+  .gen-item .ghint{font-size:12px; color:#8b9aab; margin-top:8px}
+  .gen-foot{
+    padding:12px 18px; border-top:1px solid var(--line); display:flex;
+    gap:9px; align-items:center;
+  }
+  .gen-foot .grow{flex:1}
+  .gen-empty{text-align:center; color:var(--dim); font-size:13px; padding:38px 20px; line-height:1.9}
+
+  #tooltip{
+    position:fixed; z-index:99; pointer-events:none; opacity:0; transition:opacity .12s;
+    background:#0d0f12; border:1px solid var(--line); border-radius:6px;
+    padding:5px 9px; font-size:12px; color:var(--text); white-space:nowrap;
+    box-shadow:0 4px 14px rgba(0,0,0,.5);
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">C 练习本 <span>本地运行 · 代码不出本机</span></div>
+  <div class="tabs">
+    <button class="on" id="tabCode">写代码</button>
+    <button id="tabHeat">打卡</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="hint"><b>⌘S</b> 保存　<b>⌘↵</b> 运行</div>
+  <button class="ghost small" id="btnQuit">退出</button>
+</header>
+
+<!-- ================= 写代码 ================= -->
+<div class="view" id="viewCode">
+  <aside>
+    <div class="aside-head">
+      <span>练习目录</span>
+      <div class="spacer"></div>
+      <button class="small" id="btnNew">＋ 新建</button>
+    </div>
+    <input id="search" type="text" placeholder="搜标题、文件名、知识点…">
+    <div id="topicFilter"></div>
+    <div id="files"><div class="empty">加载中…</div></div>
+  </aside>
+
+  <section class="editor">
+    <div class="ed-head">
+      <span class="dot" id="dot"></span>
+      <div class="ed-tabs">
+        <button class="on" id="modeFormal">正式代码</button>
+        <button id="modeScratch" title="随手写几行验证函数、循环对不对，不影响正式代码">草稿本</button>
+      </div>
+      <span id="fname">没有打开文件</span>
+      <div class="spacer"></div>
+      <button class="small" id="btnGen" title="按这道题的类型生成同类练习题">同类加练</button>
+      <button class="small" id="btnSave">保存</button>
+      <button class="small" id="btnDel">删除</button>
+    </div>
+
+    <!-- 正式代码 -->
+    <div class="ed-wrap" id="wrapFormal">
+      <div id="lines">1</div>
+      <textarea id="code" spellcheck="false" placeholder="在左边选一个练习，或者点“＋ 新建”"></textarea>
+    </div>
+
+    <!-- 草稿本 -->
+    <div class="scratch" id="wrapScratch">
+      <div class="scratch-bar">
+        <span class="sk">草稿本</span>
+        <span class="sd" id="scratchFor">验证小片段用</span>
+        <div class="spacer" style="flex:1"></div>
+        <button class="small" id="btnScratchTpl" title="插入一个带 main 的模板，方便直接跑">插入模板</button>
+        <button class="small" id="btnScratchClear" title="清空草稿（不影响正式代码）">清空</button>
+      </div>
+      <div class="ed-wrap">
+        <div id="scratchLines">1</div>
+        <textarea id="scratch" spellcheck="false"
+          placeholder="在这儿随便试。比如想验证一个 for 循环写对没：
+  写个 main 包起来，点下方的「跑草稿」就能看到结果。
+草稿和正式代码完全分开，随便改都不会影响你正在做的那道题。"></textarea>
+      </div>
+      <div class="scratch-foot">
+        <button class="primary small" id="btnScratchRun">▶ 跑草稿</button>
+        <span class="sk-tip">草稿不会存盘，也不会记进打卡</span>
+        <div class="spacer" style="flex:1"></div>
+        <span class="sk-stat" id="scratchStat"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="runner">
+    <!-- 笔记区 -->
+    <div class="sec-head" id="noteHead"><span class="arw">▼</span> 题目笔记与知识点</div>
+    <div class="sec-body" id="noteBody">
+      <div class="fld">
+        <label>题目名称</label>
+        <input type="text" id="title" placeholder="比如：螺旋填充矩阵">
+      </div>
+      <div class="fld">
+        <label>知识点（点了就选中）</label>
+        <div class="tg-pick" id="topicPick"></div>
+        <div class="add-tg">
+          <input type="text" id="newTopic" placeholder="新知识点，回车添加">
+          <button id="btnAddTopic">添加</button>
+        </div>
+      </div>
+      <div class="fld">
+        <label>笔记：思路、易错点、复杂度</label>
+        <textarea id="note" placeholder="这题卡在哪？下次要注意什么？"></textarea>
+      </div>
+      <div class="done-row">
+        <input type="checkbox" id="done">
+        <label for="done" style="margin:0;cursor:pointer">这题已经独立做出来了</label>
+      </div>
+    </div>
+
+    <!-- 运行区 -->
+    <div class="sec-head">输入数据（程序用 scanf 读的东西）</div>
+    <textarea id="stdin" spellcheck="false" placeholder="比如要输入 4，就在这里写 4&#10;多行就一行一个数"></textarea>
+    <div class="out-head">
+      <span>运行结果</span>
+      <span id="status"></span>
+    </div>
+    <div id="out"><span class="ph">点下面的「运行」按钮，或者按 ⌘↵</span></div>
+    <div class="foot">
+      <button class="primary" id="btnRun">▶ 运行</button>
+      <div class="grow"></div>
+      <span class="stat" id="stat"></span>
+    </div>
+  </section>
+</div>
+
+<!-- ================= 打卡 ================= -->
+<div class="view hidden" id="viewHeat">
+  <div class="heat-inner">
+    <div class="page-title">打卡记录</div>
+    <div class="page-sub">每次成功运行一次程序，就算当天的一次练习，还能换一份宠物粮</div>
+
+    <!-- 宠物 -->
+    <div class="pet-box" id="petBox">
+      <div class="pet-pic" id="petPic" title="点击换照片">
+        <div class="ph" id="petPh">🐣</div>
+        <img id="petImg" alt="宠物照片" style="display:none">
+        <div class="cam">换照片</div>
+      </div>
+      <div class="pet-info">
+        <div class="pet-name">
+          <span class="face" id="petFace">🐣</span>
+          <span id="petName">小练</span>
+          <span class="pen" id="petRename">改名</span>
+        </div>
+        <div class="pet-mood" id="petMood">等着你喂第一口</div>
+
+        <div class="bars">
+          <div class="bar-row">
+            <span class="lb">粮食</span>
+            <div class="bar full"><i id="foodBar" style="width:0%"></i></div>
+            <span class="num" id="foodNum">0</span>
+          </div>
+          <div class="bar-row">
+            <span class="lb">饱食</span>
+            <div class="bar hunger"><i id="fullBar" style="width:100%"></i></div>
+            <span class="num" id="fullNum">7/7</span>
+          </div>
+        </div>
+
+        <div id="petAlert"></div>
+      </div>
+      <div class="pet-actions">
+        <div class="food-big">可换粮 <b id="foodBig">0</b> 份</div>
+        <button class="feed" id="btnFeed">喂一份</button>
+        <button class="small" id="btnUpload">上传照片</button>
+        <button class="small ghost" id="btnDelPhoto">去掉照片</button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+
+    <div class="cards">
+      <div class="card fire">
+        <div class="k">连续打卡</div>
+        <div class="v" id="cStreak">0<small>天</small></div>
+      </div>
+      <div class="card">
+        <div class="k">累计运行</div>
+        <div class="v" id="cTotal">0<small>次</small></div>
+      </div>
+      <div class="card">
+        <div class="k">有练习的天数</div>
+        <div class="v" id="cDays">0<small>天</small></div>
+      </div>
+      <div class="card">
+        <div class="k">独立做出</div>
+        <div class="v" id="cDone">0<small>题</small></div>
+      </div>
+    </div>
+
+    <div class="heat-box">
+      <div class="heat-head">
+        <span>最近一年</span>
+        <div class="grow"></div>
+        <span id="todayInfo" style="color:var(--dim);font-size:12px"></span>
+      </div>
+      <div class="months" id="months"></div>
+      <div class="grid-wrap">
+        <div class="wd"><div></div><div>一</div><div></div><div>三</div><div></div><div>五</div><div></div></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="legend">
+        <span>少</span>
+        <div class="cell l0"></div><div class="cell l1"></div>
+        <div class="cell l2"></div><div class="cell l3"></div><div class="cell l4"></div>
+        <span>多</span>
+      </div>
+    </div>
+
+    <div class="goal-row">
+      每日目标
+      <input type="number" id="goalInput" min="1" max="50" value="3">
+      次运行
+      <span id="goalHint" style="font-size:12px"></span>
+    </div>
+
+    <div style="margin-top:26px">
+      <div class="page-title" style="font-size:15px">知识点分布</div>
+      <div class="topic-cloud" id="topicCloud"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<!-- 同类加练弹层 -->
+<div class="gen-mask hidden" id="genMask">
+  <div class="gen-box">
+    <div class="gen-head">
+      <div>
+        <div class="t">同类加练</div>
+        <div class="sub" id="genSub">按当前题目的类型生成变式题</div>
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <button class="small ghost" id="genClose">关闭</button>
+    </div>
+    <div class="gen-ctrl">
+      <label>数量
+        <select id="genCount">
+          <option>1</option><option>2</option>
+          <option selected>3</option><option>4</option><option>5</option>
+        </select>
+      </label>
+      <label>难度
+        <select id="genDiff">
+          <option value="1">入门（小规模）</option>
+          <option value="2">进阶（中等规模）</option>
+          <option value="3">挑战（大规模）</option>
+        </select>
+      </label>
+      <button class="small" id="genRefresh">重新出题</button>
+      <label class="gen-all"><input type="checkbox" id="genAll" checked>全选</label>
+      <div class="spacer" style="flex:1"></div>
+      <span id="genKind" style="font-size:12px"></span>
+    </div>
+    <div class="gen-list" id="genList"></div>
+    <div class="gen-foot">
+      <span id="genTip" style="font-size:12px;color:var(--dim)"></span>
+      <div class="grow"></div>
+      <button class="primary" id="genCreate">加到练习目录</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const codeEl = $('#code'), linesEl = $('#lines'), outEl = $('#out');
+let cur = null, dirty = false, files = [], topics = [], picked = new Set();
+let filterTopic = '';
+
+/* ---------- 请求 ---------- */
+async function api(path, body, timeoutMs) {
+  const opt = body === undefined ? {} : {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  };
+  // 没有超时的 fetch 会让界面永久卡住，必须加保护
+  const limit = timeoutMs || 30000;
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  let timer = null;
+  if (ctrl) {
+    opt.signal = ctrl.signal;
+    timer = setTimeout(() => ctrl.abort(), limit);
+  }
+  try {
+    const r = await fetch(path, opt);
+    if (!r.ok && r.status >= 500) {
+      throw new Error('服务返回错误 ' + r.status);
+    }
+    const text = await r.text();
+    if (!text) throw new Error('服务没有返回内容');
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error('返回内容不是有效数据');
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      const err = new Error('请求超时');
+      err.isTimeout = true;
+      throw err;
+    }
+    throw e;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ================= 左侧列表 ================= */
+function visibleFiles() {
+  const kw = ($('#search').value || '').trim().toLowerCase();
+  return files.filter(f => {
+    if (filterTopic) {
+      const inTopic = f.topics.includes(filterTopic)
+        || (f.title || '').toLowerCase().includes(filterTopic.toLowerCase());
+      if (!inTopic) return false;
+    }
+    if (!kw) return true;
+    const hay = (f.name + ' ' + (f.title || '') + ' ' + f.topics.join(' ')).toLowerCase();
+    return hay.includes(kw);
+  });
+}
+
+function renderFiles() {
+  const box = $('#files');
+  const list = visibleFiles();
+  if (!files.length) {
+    box.innerHTML = '<div class="empty">还没有练习<br>点上面的「＋ 新建」开始</div>';
+    return;
+  }
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">没有符合筛选条件的练习</div>';
+    return;
+  }
+  box.innerHTML = list.map(f => `
+    <div class="item ${f.name === cur ? 'active' : ''} ${f.parent ? 'child' : ''}" data-n="${esc(f.name)}">
+      <div class="n">
+        ${f.done ? '<span class="done">✓</span>' : ''}
+        ${f.parent ? '<span class="badge">加练</span>' : ''}
+        <span class="t">${esc(f.title || f.name)}</span>
+      </div>
+      <div class="m">
+        <span>${f.title ? esc(f.name) : f.lines + ' 行'}</span>
+        <span>${f.mtime_text}</span>
+        <span class="runs">跑过 ${f.runs} 次</span>
+        ${f.topics.slice(0, 2).map(t => '<span class="tg">' + esc(t) + '</span>').join('')}
+        ${f.topics.length > 2 ? '<span class="tg">+' + (f.topics.length - 2) + '</span>' : ''}
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('.item').forEach(el => {
+    el.onclick = () => open(el.dataset.n);
+  });
+}
+
+function renderTopicFilter() {
+  const box = $('#topicFilter');
+  if (!topics.length) { box.innerHTML = ''; return; }
+  box.innerHTML = topics.map(t =>
+    `<span class="chip ${filterTopic === t ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</span>`
+  ).join('');
+  box.querySelectorAll('.chip').forEach(el => {
+    el.onclick = () => {
+      filterTopic = (filterTopic === el.dataset.t) ? '' : el.dataset.t;
+      renderTopicFilter(); renderFiles();
+    };
+  });
+}
+
+function renderTopicPick() {
+  const box = $('#topicPick');
+  if (!topics.length) {
+    box.innerHTML = '<span style="font-size:12px;color:#5a6472">还没有知识点，在下面输入一个</span>';
+    return;
+  }
+  box.innerHTML = topics.map(t =>
+    `<span class="chip ${picked.has(t) ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</span>`
+  ).join('');
+  box.querySelectorAll('.chip').forEach(el => {
+    el.onclick = () => {
+      const t = el.dataset.t;
+      if (picked.has(t)) picked.delete(t); else picked.add(t);
+      renderTopicPick(); saveMeta(true);
+    };
+  });
+}
+
+async function refreshList() {
+  try {
+    const r = await api('/api/list?full=1');
+    if (!r || !r.ok) throw new Error((r && r.error) || '取不到数据');
+    files = (Array.isArray(r.files) ? r.files : []).map(f => ({
+      ...f,
+      title: f.title || '',
+      done: !!f.done,
+      topics: Array.isArray(f.topics) ? f.topics : [],
+      runs: f.runs || 0,
+    }));
+    topics = Array.isArray(r.topics) ? r.topics : [];
+    cacheFromList(files);
+    renderFiles(); renderTopicFilter(); renderTopicPick();
+    return true;
+  } catch (e) {
+    console.error('刷新列表失败', e);
+    showError('读不到练习列表。请关掉那个黑色终端窗口，重新双击「打开练习本」。');
+    return false;
+  }
+}
+
+/* ================= 打开文件（本地即时切换，不等待后端） ================= */
+let cache = {};          // 文件名 -> 代码内容
+let metaCache = {};      // 文件名 -> 笔记信息
+
+function cacheFromList(list) {
+  list.forEach(f => {
+    if (typeof f.code === 'string') cache[f.name] = f.code;
+    if (f.meta) metaCache[f.name] = f.meta;
+  });
+}
+
+function open(name) {
+  const item = files.find(f => f.name === name);
+  if (!item) return;
+  if (dirty && cur && cur !== name) {
+    // 自动保存，不再弹窗打断
+    saveCache(cur);
+  }
+  cur = name;
+  const code = (typeof cache[name] === 'string') ? cache[name] : '';
+  codeEl.value = code;
+  setDirty(false);
+
+  const m = metaCache[name] || {};
+  $('#fname').textContent = name;
+  $('#title').value = m.title || '';
+  $('#note').value = m.note || '';
+  $('#done').checked = !!m.done;
+  picked = new Set(Array.isArray(m.topics) ? m.topics : []);
+  renderTopicPick();
+
+  drawLines();
+  renderFiles();
+  codeEl.scrollTop = 0;
+  autoStat();
+  codeEl.focus();
+}
+
+/* 把当前编辑器内容写回本地缓存，不阻塞界面 */
+function saveCache(name) {
+  if (!name) return;
+  const changed = cache[name] !== codeEl.value;
+  cache[name] = codeEl.value;
+  setDirty(false);
+  if (changed) {
+    pushFile(name, codeEl.value);
+  }
+}
+
+/* 后台静默保存到磁盘 */
+let syncTimer = null;
+let syncQueue = new Set();
+function pushFile(name, code) {
+  syncQueue.add(name);
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(flushSync, 400);
+}
+
+async function flushSync() {
+  const names = [...syncQueue];
+  syncQueue.clear();
+  for (const n of names) {
+    if (typeof cache[n] !== 'string') continue;
+    try {
+      await api('/api/save', {name: n, code: cache[n]});
+    } catch (e) {
+      console.error('保存失败', n, e);
+      showError('「' + n + '」没保存成功，请在编辑器里按 ⌘S 重试。');
+    }
+  }
+}
+
+/* ================= 行号 / 编辑状态 ================= */
+function drawLines() {
+  const n = codeEl.value.split('\n').length;
+  let s = '';
+  for (let i = 1; i <= n; i++) s += i + '\n';
+  linesEl.textContent = s;
+  linesEl.scrollTop = codeEl.scrollTop;
+}
+codeEl.addEventListener('scroll', () => { linesEl.scrollTop = codeEl.scrollTop; });
+
+function setDirty(v) { dirty = v; $('#dot').classList.toggle('dirty', v); }
+codeEl.addEventListener('input', () => { setDirty(true); drawLines(); autoStat(); });
+
+function autoStat() {
+  const n = codeEl.value.split('\n').length;
+  $('#stat').textContent = n + ' 行 · ' + codeEl.value.length + ' 字符';
+}
+
+codeEl.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = codeEl.selectionStart, t = codeEl.selectionEnd;
+    codeEl.value = codeEl.value.slice(0, s) + '    ' + codeEl.value.slice(t);
+    codeEl.selectionStart = codeEl.selectionEnd = s + 4;
+    setDirty(true); drawLines();
+  }
+});
+
+/* ================= 保存代码 ================= */
+async function save(silent) {
+  if (!cur) return false;
+  const name = cur;
+  const r = await api('/api/save', {name: name, code: codeEl.value});
+  if (!r || !r.ok) { showError((r && r.error) || '保存失败'); return false; }
+  cache[name] = codeEl.value;
+  files = (r.files || []).map(f => ({
+    ...f,
+    title: f.title || '',
+    done: !!f.done,
+    topics: Array.isArray(f.topics) ? f.topics : [],
+    runs: f.runs || 0,
+  }));
+  topics = Array.isArray(r.topics) ? r.topics : [];
+  renderFiles(); renderTopicFilter(); renderTopicPick();
+  setDirty(false);
+  if (!silent) flash('已保存');
+  return true;
+}
+
+function flash(msg) {
+  const st = $('#status');
+  st.textContent = '✓ ' + msg;
+  st.className = 's-ok';
+  setTimeout(() => { if (st.textContent === '✓ ' + msg) st.textContent = ''; }, 1500);
+}
+
+/* 出错时把话说清楚，不要静默失败 */
+function showError(msg) {
+  let bar = $('#errbar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'errbar';
+    bar.style.cssText = 'position:fixed;left:50%;top:56px;transform:translateX(-50%);' +
+      'z-index:200;background:#3a1d1d;border:1px solid #7f3333;color:#fca5a5;' +
+      'padding:9px 16px;border-radius:8px;font-size:13px;max-width:620px;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.5);display:flex;gap:10px;align-items:center';
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = '<span style="flex:1">' + esc(msg) + '</span>' +
+    '<span style="cursor:pointer;opacity:.7;padding:0 4px" id="errbarX">✕</span>';
+  bar.style.display = 'flex';
+  bar.querySelector('#errbarX').onclick = () => { bar.style.display = 'none'; };
+}
+
+window.addEventListener('error', e => {
+  console.error(e.error || e.message);
+  showError('界面出了点问题：' + (e.message || '未知错误') +
+            '。可以在页面上按 Command+R 刷新试试。');
+});
+
+/* ================= 保存笔记 ================= */
+let metaTimer = null;
+async function saveMeta(silent) {
+  if (!cur) return;
+  const body = {
+    name: cur,
+    title: $('#title').value,
+    note: $('#note').value,
+    done: $('#done').checked,
+    topics: [...picked],
+  };
+  // 先更新本地，保证切换时立刻可见
+  metaCache[cur] = {
+    title: body.title, note: body.note, done: body.done,
+    topics: body.topics,
+    runs: (metaCache[cur] || {}).runs || 0,
+    last_run: (metaCache[cur] || {}).last_run || '',
+  };
+  const r = await api('/api/meta', body);
+  if (r && r.ok) {
+    files = (r.files || []).map(f => ({
+      ...f,
+      title: f.title || '',
+      done: !!f.done,
+      topics: Array.isArray(f.topics) ? f.topics : [],
+      runs: f.runs || 0,
+    }));
+    topics = Array.isArray(r.topics) ? r.topics : [];
+    renderFiles(); renderTopicFilter();
+    if (!silent) flash('笔记已保存');
+  }
+}
+function scheduleMeta() {
+  clearTimeout(metaTimer);
+  metaTimer = setTimeout(() => saveMeta(true), 700);
+}
+['title', 'note'].forEach(id => {
+  $('#' + id).addEventListener('input', scheduleMeta);
+});
+$('#done').addEventListener('change', () => saveMeta(false));
+
+/* ================= 新增知识点 ================= */
+async function addTopic() {
+  const t = ($('#newTopic').value || '').trim();
+  if (!t) return;
+  const r = await api('/api/topic', {topic: t, action: 'add'});
+  if (r.ok) {
+    files = r.files; topics = r.topics;
+    $('#newTopic').value = '';
+    renderTopicFilter(); renderTopicPick(); renderFiles();
+    if (cur) { picked.add(t); renderTopicPick(); saveMeta(true); }
+  }
+}
+$('#btnAddTopic').onclick = addTopic;
+$('#newTopic').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); addTopic(); }
+});
+
+/* ================= 新建 / 删除 ================= */
+$('#btnNew').onclick = async () => {
+  if (dirty && cur) saveCache(cur);
+  const name = prompt('新练习的文件名？（不用写 .c）', '练习' + (files.length + 1));
+  if (!name) return;
+  const r = await api('/api/new', {name: name});
+  if (!r || !r.ok) { showError((r && r.error) || '新建失败'); return; }
+  files = (r.files || []).map(f => ({
+    ...f,
+    title: f.title || '',
+    done: !!f.done,
+    topics: Array.isArray(f.topics) ? f.topics : [],
+    runs: f.runs || 0,
+  }));
+  topics = Array.isArray(r.topics) ? r.topics : [];
+  cache[r.name] = r.code;
+  metaCache[r.name] = r.meta || {};
+  renderFiles(); renderTopicFilter();
+  open(r.name);
+  $('#title').focus();
+};
+
+$('#btnDel').onclick = async () => {
+  if (!cur) return;
+  if (!confirm('把「' + cur + '」移到回收站？（笔记会一起清掉）')) return;
+  const gone = cur;
+  const r = await api('/api/delete', {name: gone});
+  if (!r || !r.ok) { showError((r && r.error) || '删除失败'); return; }
+  delete cache[gone];
+  delete metaCache[gone];
+  files = (r.files || []).map(f => ({
+    ...f,
+    title: f.title || '',
+    done: !!f.done,
+    topics: Array.isArray(f.topics) ? f.topics : [],
+    runs: f.runs || 0,
+  }));
+  topics = Array.isArray(r.topics) ? r.topics : [];
+  cur = null;
+  setDirty(false);
+  renderFiles(); renderTopicFilter();
+  if (files.length) {
+    open(files[0].name);       // 自动跳到下一个，不留下空界面
+  } else {
+    codeEl.value = '';
+    $('#fname').textContent = '没有打开文件';
+    $('#title').value = ''; $('#note').value = ''; $('#done').checked = false;
+    picked = new Set(); renderTopicPick();
+    drawLines(); autoStat();
+  }
+};
+
+/* ================= 运行 ================= */
+let runTimer = null;
+
+function stopRunClock() {
+  if (runTimer) { clearInterval(runTimer); runTimer = null; }
+}
+
+async function run() {
+  if (!cur) { showError('先在左边选一个练习，或者点「＋ 新建」'); return; }
+  const btn = $('#btnRun');
+  btn.disabled = true;
+  stopRunClock();
+
+  // 显示已等待时间，让人知道它还在动，不是卡死了
+  let sec = 0;
+  const paint = () => {
+    outEl.innerHTML = '<span class="ph">正在编译并运行… 已等待 ' + sec + ' 秒</span>' +
+      (sec >= 6 ? '\n\n<span class="ph">如果有死循环，最多 10 秒会自动停下。</span>' : '');
+    $('#status').textContent = '运行中 ' + sec + ' 秒';
+    $('#status').className = 's-run';
+  };
+  paint();
+  runTimer = setInterval(() => { sec++; paint(); }, 1000);
+
+  let r = null;
+  try {
+    // 后端最多 60 秒编译 + 10 秒运行，这里给 80 秒总上限
+    r = await api('/api/run', {
+      name: cur,
+      code: codeEl.value,
+      stdin: $('#stdin').value,
+    }, 80000);
+  } catch (e) {
+    // 无论什么错，都要把按钮、计时器和状态恢复回来
+    stopRunClock();
+    btn.disabled = false;
+    if (e && e.isTimeout) {
+      outEl.innerHTML = '<span class="blk-err">这次运行超过 80 秒没有结果，已经放弃等待。</span>\n\n' +
+        '<span class="ph">常见原因：①程序里有死循环；②程序在等输入但输入框是空的；' +
+        '③那个黑色终端窗口被关掉了，服务已经不在了。</span>';
+      $('#status').textContent = '⏱ 等待超时';
+    } else {
+      outEl.innerHTML = '<span class="blk-err">没能拿到运行结果。</span>\n\n' +
+        '<span class="ph">多半是后端服务断了。关掉黑色终端窗口，重新双击「打开练习本」就好。</span>';
+      $('#status').textContent = '✕ 连接失败';
+    }
+    $('#status').className = 's-err';
+    return;
+  }
+
+  stopRunClock();
+  btn.disabled = false;
+  setDirty(false);
+  cache[cur] = codeEl.value;
+
+  // 后端说正在被别的请求占用
+  if (r && r.phase === 'busy') {
+    outEl.innerHTML = '<span class="blk-err">' + esc(r.run_output || '上一个程序还在跑') + '</span>';
+    $('#status').textContent = '⏳ 等一下再点';
+    $('#status').className = 's-run';
+    return;
+  }
+  if (r.files) {
+    files = r.files.map(f => ({
+      ...f,
+      title: f.title || '',
+      done: !!f.done,
+      topics: Array.isArray(f.topics) ? f.topics : [],
+      runs: f.runs || 0,
+    }));
+    topics = Array.isArray(r.topics) ? r.topics : [];
+    renderFiles(); renderTopicFilter();
+  }
+
+  let html = '';
+  const warn = r.compile_output ? r.compile_output.trim() : '';
+  if (warn) {
+    html += '<div class="tag e">编译器提示</div>\n' +
+            '<span class="blk-err">' + esc(warn) + '</span>\n\n';
+  }
+  if (r.phase === 'compile') {
+    html += '<span class="blk-err">编译没过，程序没有运行。</span>';
+    // 中文解释放在最上面，先看人话，再看英文原文
+    const zh = renderZhHelp(r.compile_output || '');
+    if (zh) {
+      html = zh + '\n' + html;
+    } else {
+      html += '\n\n<span class="ph">看上面以 error: 开头的行，冒号前的数字是行号，去那儿改。</span>';
+    }
+    $('#status').textContent = '✕ 编译失败';
+    $('#status').className = 's-err';
+  } else {
+    html += '<div class="tag">程序输出</div>\n<span class="blk-out">' + esc(r.run_output || '') + '</span>';
+    if (r.phase === 'timeout') {
+      $('#status').textContent = '⏱ 超时停止';
+      $('#status').className = 's-err';
+    } else if (r.exit_code === 0) {
+      $('#status').textContent = '✓ 运行结束 · ' + r.elapsed + ' 秒';
+      $('#status').className = 's-ok';
+    } else {
+      $('#status').textContent = '结束码 ' + r.exit_code + ' · ' + r.elapsed + ' 秒';
+      $('#status').className = 's-err';
+    }
+  }
+  outEl.innerHTML = html;
+  outEl.scrollTop = 0;
+}
+
+/* ================= 宠物 ================= */
+let myPet = null;
+
+function petFaceColor(mood) {
+  return {gone:'gone', happy:'happy', ok:'', hungry:'warn',
+          sad:'warn', critical:'danger', new:''}[mood] || '';
+}
+
+function renderPet(p) {
+  myPet = p;
+  const box = $('#petBox');
+  box.className = 'pet-box ' + petFaceColor(p.mood.key);
+
+  $('#petName').textContent = p.name || '小练';
+  $('#petFace').textContent = p.mood.face || '🐣';
+  $('#petMood').textContent = p.mood.text || '';
+
+  // 照片
+  const img = $('#petImg'), ph = $('#petPh');
+  if (p.photo) {
+    img.src = '/petpic/' + encodeURIComponent(p.photo) + '?t=' + Date.now();
+    img.style.display = 'block';
+    ph.style.display = 'none';
+    img.parentElement.classList.toggle('gone', !!p.gone);
+  } else {
+    img.style.display = 'none';
+    img.removeAttribute('src');
+    ph.textContent = p.mood.face || '🐣';
+    ph.style.display = 'flex';
+    img.parentElement.classList.remove('gone');
+  }
+
+  // 粮食与饱食
+  const food = p.food || 0;
+  $('#foodBig').textContent = food;
+  $('#foodNum').textContent = food;
+  $('#foodBar').style.width = Math.min(100, food * 10) + '%';
+
+  const thr = p.escaped_threshold || 7;
+  const left = p.days_left === undefined ? thr : p.days_left;
+  const pct = Math.max(0, Math.min(100, (left / thr) * 100));
+  $('#fullBar').style.width = pct + '%';
+  $('#fullNum').textContent = left + '/' + thr;
+
+  // 喂食按钮
+  const btn = $('#btnFeed');
+  btn.disabled = (food < 1);
+  btn.textContent = p.gone ? '喂一份，叫它回来' : '喂一份';
+
+  // 提示
+  const al = $('#petAlert');
+  let msg = '';
+  let bad = false;
+  if (p.gone) {
+    msg = '它已经离家出走了。喂一份粮，它闻到味道就会回来。';
+    bad = true;
+  } else if (p.total_fed === 0) {
+    msg = '还没有喂过它。运行一次程序换 1 份粮，然后喂它一口。';
+  } else if (left <= 0) {
+    msg = '今天必须喂了，否则它就要走。';
+    bad = true;
+  } else if (left <= 2) {
+    msg = '还有 ' + left + ' 天没喂它就要离家出走了。';
+    bad = true;
+  } else if (left < thr) {
+    msg = '已经 ' + p.days_unfed + ' 天没喂了，还有 ' + left + ' 天宽限。';
+  } else {
+    msg = '状态很好，继续保持每天打卡。';
+  }
+  al.className = 'pet-alert' + (bad ? ' bad' : '');
+  al.textContent = msg;
+  al.style.display = msg ? 'inline-block' : 'none';
+}
+
+async function loadPet() {
+  const r = await api('/api/pet');
+  if (r && r.ok) renderPet(r.pet);
+}
+
+async function feedPet() {
+  const r = await api('/api/pet/feed', {amount: 1});
+  if (!r.ok) { showError(r.error || '喂不了'); return; }
+  renderPet(r.pet);
+}
+
+$('#btnFeed').onclick = feedPet;
+
+$('#petRename').onclick = async () => {
+  const cur = (myPet && myPet.name) || '';
+  const n = prompt('给它起个名字（最多 12 个字）', cur);
+  if (!n) return;
+  const r = await api('/api/pet/name', {name: n});
+  if (r && r.ok) renderPet(r.pet);
+};
+
+/* 传照片：任何按钮都走同一个文件选择 */
+function pickPhoto() { $('#fileInput').click(); }
+$('#petPic').onclick = pickPhoto;
+$('#btnUpload').onclick = pickPhoto;
+
+$('#fileInput').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  if (!/^image\//.test(f.type)) { showError('请选一张图片'); return; }
+  if (f.size > 6 * 1024 * 1024) { showError('照片太大了，请用 6MB 以内的'); return; }
+  const rd = new FileReader();
+  rd.onload = async () => {
+    const r = await api('/api/pet/photo', {data: rd.result});
+    if (r && r.ok) { renderPet(r.pet); flash('照片已换好'); }
+    else showError((r && r.error) || '上传失败');
+  };
+  rd.onerror = () => showError('读不出这张照片');
+  rd.readAsDataURL(f);
+  e.target.value = '';
+});
+
+$('#btnDelPhoto').onclick = async () => {
+  const r = await api('/api/pet/photo/del', {});
+  if (r && r.ok) renderPet(r.pet);
+};
+
+/* ================= 草稿本 ================= */
+/* 草稿独立编译运行，不写文件、不记打卡、不影响正式代码 */
+let scratchMode = false;
+let scratchTimer = null;
+const scratchEl = $('#scratch');
+const scratchLinesEl = $('#scratchLines');
+
+const SCRATCH_TPL = `#include <stdio.h>
+
+int main(void)
+{
+    /* 想验证什么就写在这儿，改完点「跑草稿」 */
+
+    return 0;
+}
+`;
+
+function drawScratchLines() {
+  const n = scratchEl.value.split('\n').length;
+  let s = '';
+  for (let i = 1; i <= n; i++) s += i + '\n';
+  scratchLinesEl.textContent = s;
+  scratchLinesEl.scrollTop = scratchEl.scrollTop;
+  $('#scratchStat').textContent = n + ' 行 · ' + scratchEl.value.length + ' 字符';
+}
+scratchEl.addEventListener('scroll', () => {
+  scratchLinesEl.scrollTop = scratchEl.scrollTop;
+});
+scratchEl.addEventListener('input', drawScratchLines);
+scratchEl.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = scratchEl.selectionStart, t = scratchEl.selectionEnd;
+    scratchEl.value = scratchEl.value.slice(0, s) + '    ' + scratchEl.value.slice(t);
+    scratchEl.selectionStart = scratchEl.selectionEnd = s + 4;
+    drawScratchLines();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    runScratch();
+  }
+});
+
+function setMode(scratch) {
+  scratchMode = scratch;
+  $('#wrapFormal').classList.toggle('hidden', scratch);
+  $('#wrapScratch').classList.toggle('hidden', !scratch);
+  $('#modeFormal').classList.toggle('on', !scratch);
+  $('#modeScratch').classList.toggle('on', scratch);
+  if (scratch) {
+    $('#scratchFor').textContent = cur ? ('当前题目：' + ($('#title').value || cur)) : '验证小片段用';
+    drawScratchLines();
+    scratchEl.focus();
+  } else {
+    codeEl.focus();
+  }
+}
+
+$('#modeFormal').onclick = () => setMode(false);
+$('#modeScratch').onclick = () => setMode(true);
+
+$('#btnScratchTpl').onclick = () => {
+  if (scratchEl.value.trim() && !confirm('草稿里已经有内容了，插入模板会把 main 加到末尾。继续吗？')) return;
+  const v = scratchEl.value;
+  scratchEl.value = (v.trim() ? v.replace(/\s*$/, '\n\n') : '') + SCRATCH_TPL;
+  drawScratchLines();
+  scratchEl.focus();
+  scratchEl.selectionStart = scratchEl.selectionEnd = scratchEl.value.length;
+};
+
+$('#btnScratchClear').onclick = () => {
+  if (!scratchEl.value.trim()) return;
+  if (!confirm('清空草稿？正式代码不受影响。')) return;
+  scratchEl.value = '';
+  drawScratchLines();
+};
+
+async function runScratch() {
+  const code = scratchEl.value;
+  if (!code.trim()) {
+    showError('草稿还是空的，先写点东西再跑');
+    return;
+  }
+  const btn = $('#btnScratchRun');
+  btn.disabled = true;
+  if (scratchTimer) clearInterval(scratchTimer);
+  let sec = 0;
+  const paint = () => {
+    outEl.innerHTML = '<span class="ph">正在编译草稿… 已等待 ' + sec + ' 秒</span>';
+    $('#status').textContent = '草稿 ' + sec + ' 秒';
+    $('#status').className = 's-run';
+  };
+  paint();
+  scratchTimer = setInterval(() => { sec++; paint(); }, 1000);
+
+  let r = null;
+  try {
+    r = await api('/api/scratch', {
+      code: code,
+      stdin: $('#stdin').value,
+    }, 80000);
+  } catch (e) {
+    clearInterval(scratchTimer); scratchTimer = null;
+    btn.disabled = false;
+    outEl.innerHTML = '<span class="blk-err">草稿没跑起来。</span>\n\n' +
+      '<span class="ph">' + (e && e.isTimeout
+        ? '等了 80 秒没结果，可能服务断了。'
+        : '连接不上后端，关掉黑色终端窗口重新打开练习本。').replace(/&/g, '&amp;').replace(/</g, '&lt;') +
+      '</span>';
+    $('#status').textContent = '✕ 失败';
+    $('#status').className = 's-err';
+    return;
+  }
+  clearInterval(scratchTimer); scratchTimer = null;
+  btn.disabled = false;
+
+  if (r && r.phase === 'busy') {
+    outEl.innerHTML = '<span class="blk-err">' + esc(r.run_output || '有程序在跑') + '</span>';
+    $('#status').textContent = '⏳ 等一下';
+    $('#status').className = 's-run';
+    return;
+  }
+
+  let html = '';
+  const warn = (r.compile_output || '').trim();
+  if (warn) {
+    html += '<div class="tag e">编译器提示</div>\n<span class="blk-err">' + esc(warn) + '</span>\n\n';
+  }
+  if (r.phase === 'compile') {
+    const zh = renderZhHelp(r.compile_output || '');
+    html = (zh ? zh + '\n' : '') +
+      '<span class="blk-err">草稿编译没过。</span>\n\n' +
+      '<span class="ph">改完直接再点「跑草稿」，不用管正式代码。</span>';
+    $('#status').textContent = '✕ 草稿编译失败';
+    $('#status').className = 's-err';
+  } else {
+    html += '<div class="tag">草稿输出</div>\n<span class="blk-out">' + esc(r.run_output || '') + '</span>';
+    if (r.phase === 'timeout') {
+      $('#status').textContent = '⏱ 超时停止';
+      $('#status').className = 's-err';
+    } else if (r.exit_code === 0) {
+      $('#status').textContent = '✓ 草稿跑完 · ' + r.elapsed + ' 秒';
+      $('#status').className = 's-ok';
+    } else {
+      $('#status').textContent = '结束码 ' + r.exit_code;
+      $('#status').className = 's-err';
+    }
+  }
+  outEl.innerHTML = html;
+  outEl.scrollTop = 0;
+}
+
+$('#btnScratchRun').onclick = runScratch;
+
+/* ================= 编译报错翻译成中文 ================= */
+/* 把 clang 的英文报错逐条翻译成人话，给出改法 */
+
+function parseErrors(raw) {
+  const txt = raw || '';
+  const out = [];
+  const lines = txt.split('\n');
+
+  // 完整格式：file:line:col: error/warning: message
+  const re = /^(.+?):(\d+):(\d+):\s*(error|warning|note):\s*(.+)$/;
+
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(re);
+    if (!m) continue;
+    const kind = m[4];
+    if (kind === 'note') continue;
+    const item = {
+      kind,
+      line: Number(m[2]),
+      col: Number(m[3]),
+      msg: m[5],
+      code: '',      // 出错那一行的原文
+      arrow: '',     // 源码里的 ^ 指向图
+    };
+    // 往后看几行，抓原文和箭头
+    for (let k = i + 1; k < Math.min(i + 4, lines.length); k++) {
+      const t = lines[k];
+      if (/^\s*\d+\s*\|/.test(t) && !item.code) {
+        item.code = t.replace(/^\s*\d+\s*\|/, '').replace(/^\s/, '');
+      } else if (/^\s*\|/.test(t) && t.includes('^') && !item.arrow) {
+        item.arrow = t;
+      }
+    }
+    out.push(item);
+  }
+
+  // 链接错误：没有行号，单独处理
+  if (!out.length) {
+    if (/_main/.test(txt) && /Undefined symbols|referenced from/.test(txt)) {
+      out.push({ kind: 'error', line: 0, msg: '__NO_MAIN__', code: '', arrow: '' });
+    } else if (/Undefined symbols/.test(txt)) {
+      const sym = (txt.match(/"(_[A-Za-z0-9_]+)"/) || [])[1] || '';
+      out.push({ kind: 'error', line: 0, msg: '__UNDEF_SYM__:' + sym, code: '', arrow: '' });
+    } else if (/ld: /.test(txt)) {
+      out.push({ kind: 'error', line: 0, msg: '__LINK__', code: '', arrow: '' });
+    }
+  }
+  return out;
+}
+
+/* 把单条英文报错翻译成中文，返回 {title, tip, warn} */
+function explain(item) {
+  const m = item.msg || '';
+  const ln = item.line;
+
+  // ---- 链接类（没有行号）----
+  if (m === '__NO_MAIN__') {
+    return {
+      title: '找不到 main 函数',
+      tip: '程序必须有且只有一个 <span class="k">int main(void)</span>。检查：①函数名是不是拼错了（常见把 main 写成 mian、mani、mian）；②main 是不是不小心写进了别的函数里面；③大括号有没有提前闭合，把 main 包在了里面。',
+      warn: true,
+    };
+  }
+  if (m.startsWith('__UNDEF_SYM__:')) {
+    const s = m.split(':')[1] || '';
+    return {
+      title: '调用了没有定义的函数' + (s ? '：' + s : ''),
+      tip: '这个函数你用到了但没写实现。检查函数名有没有拼错，或者对应的 .c 文件是否漏了。',
+      warn: true,
+    };
+  }
+  if (m === '__LINK__') {
+    return {
+      title: '链接阶段出错',
+      tip: '语法没问题，但把各部分拼成程序时失败了。最常见是函数名拼错、或者只声明了没实现。',
+      warn: true,
+    };
+  }
+
+  // ---- 分号 / 括号 ----
+  if (/expected ';'/.test(m)) {
+    return {
+      title: '第 ' + ln + ' 行少了个分号',
+      tip: 'C 语言每条语句结尾必须有 <span class="k">;</span>。注意：报错行往往是"发现"问题的地方，真正的漏分号常在<b>上一行末尾</b>。',
+    };
+  }
+  if (/expected '\}'/.test(m)) {
+    return {
+      title: '少了一个右大括号 }',
+      tip: '有大括号没闭合。从第 ' + ln + ' 行往上找，看看哪一对 <span class="k">{ }</span> 没配平。',
+    };
+  }
+  if (/expected '\)'/.test(m)) {
+    return {
+      title: '少了一个右括号 )',
+      tip: '括号没闭合，通常是函数调用或 if/for 的条件少写了 <span class="k">)</span>。',
+    };
+  }
+  if (/expected '\]'/.test(m)) {
+    return {
+      title: '少了一个右方括号 ]',
+      tip: '数组下标的方括号没闭合。',
+    };
+  }
+  if (/expected expression/.test(m)) {
+    return {
+      title: '这里缺一个完整的表达式',
+      tip: '常见原因：运算符后面没跟东西（比如 <span class="k">a = ;</span>）、多了个逗号、或者括号打错位置。',
+    };
+  }
+  if (/expected identifier/.test(m)) {
+    return {
+      title: '这里应该是个名字（变量名或函数名）',
+      tip: '可能写了非法字符，或者用了 C 的保留字当变量名。',
+    };
+  }
+
+  // ---- 头文件 ----
+  if (/implicit.*declaration|undeclared library function/.test(m)) {
+    const fn = (m.match(/function '([^']+)'/) || [])[1] || (m.match(/declaration for '([^']+)'/) || [])[1] || '';
+    const head = {
+      printf: 'stdio.h', scanf: 'stdio.h', puts: 'stdio.h', gets: 'stdio.h',
+      getchar: 'stdio.h', putchar: 'stdio.h', sprintf: 'stdio.h', sscanf: 'stdio.h',
+      fopen: 'stdio.h', fclose: 'stdio.h', fgets: 'stdio.h',
+      strlen: 'string.h', strcpy: 'string.h', strcmp: 'string.h', strcat: 'string.h',
+      memset: 'string.h', memcpy: 'string.h', strstr: 'string.h',
+      malloc: 'stdlib.h', free: 'stdlib.h', exit: 'stdlib.h', abs: 'stdlib.h',
+      atoi: 'stdlib.h', rand: 'stdlib.h', srand: 'stdlib.h', qsort: 'stdlib.h',
+      sqrt: 'math.h', pow: 'math.h', fabs: 'math.h', sin: 'math.h', cos: 'math.h',
+    }[fn];
+    return {
+      title: '用了 ' + (fn ? fn : '某个函数') + ' 但没引头文件',
+      tip: head
+        ? '在文件最上面加一行 <span class="k">#include &lt;' + head + '&gt;</span> 就好了。'
+        : '在文件最上面把对应函数所在的头文件 include 进来。',
+    };
+  }
+
+  // ---- 变量问题 ----
+  if (/use of undeclared identifier/.test(m)) {
+    const v = (m.match(/identifier '([^']+)'/) || [])[1] || '';
+    return {
+      title: '变量 ' + (v ? '<b>' + v + '</b>' : '') + ' 没声明过',
+      tip: v
+        ? '在使用 ' + v + ' 之前要先声明类型，比如 <span class="k">int ' + v + ';</span>。也检查一下是不是拼写不一致（大小写敏感：' + v + ' 和 ' + v.toUpperCase() + ' 是两个东西）。'
+        : '先声明再用。注意 C 语言区分大小写。',
+    };
+  }
+  if (/redefinition of/.test(m)) {
+    const v = (m.match(/'([^']+)'/) || [])[1] || '';
+    return {
+      title: '变量 ' + (v ? '<b>' + v + '</b>' : '') + ' 重复定义了',
+      tip: '同一个作用域里只能声明一次。如果只是重新赋值，不要再写 <span class="k">int</span>，直接写 ' + (v || '变量名') + ' = ... 就好。',
+    };
+  }
+  if (/unused variable/.test(m)) {
+    return {
+      title: '变量声明了但没用到',
+      tip: '这只是提醒，不影响运行。用不到就删掉，或者确认是不是漏写了逻辑。',
+      warn: true,
+    };
+  }
+
+  // ---- 类型问题 ----
+  if (/incompatible (integer to pointer|pointer to integer)/.test(m)) {
+    return {
+      title: '指针和整数类型混用了',
+      tip: 'scanf 里忘了写 <span class="k">&amp;</span>（取地址符）是最常见的原因。比如应该是 <span class="k">scanf("%d", &amp;a)</span> 而不是 <span class="k">scanf("%d", a)</span>。',
+    };
+  }
+  if (/incompatible type|incompatible pointer types/.test(m)) {
+    return {
+      title: '类型对不上',
+      tip: '赋值或传参时两边的类型不一致，比如把小数赋给 int 变量、把字符串赋给 char。检查第 ' + ln + ' 行前后的变量类型。',
+    };
+  }
+  if (/format specifies type .* but the argument has type/.test(m)) {
+    return {
+      title: 'printf/scanf 的格式符和变量类型不匹配',
+      tip: '比如 <span class="k">%d</span> 要配 int、<span class="k">%f</span> 配 float/double、<span class="k">%c</span> 配 char、<span class="k">%s</span> 配字符串。检查格式串里的 % 字母。',
+    };
+  }
+  if (/conversion from .* loses precision|implicit conversion loses/.test(m)) {
+    return {
+      title: '这个转换会丢精度',
+      tip: '比如把 double 塞进 int 会砍掉小数部分。如果不是故意的，换个类型；如果故意的，加个 <span class="k">(int)</span> 强制转换说明一下。',
+      warn: true,
+    };
+  }
+
+  // ---- 语法结构 ----
+  if (/expected '='|expected '\)' .* before/.test(m)) {
+    return {
+      title: '语法结构不完整',
+      tip: '检查第 ' + ln + ' 行的括号、等号、逗号有没有写对。',
+    };
+  }
+  if (/for loop initial declarations are only allowed in C99/.test(m)) {
+    return {
+      title: 'for 里面声明变量需要 C99 标准',
+      tip: '把 <span class="k">for (int i = 0; ...)</span> 改成先在外面写 <span class="k">int i;</span>，再 <span class="k">for (i = 0; ...)</span>。',
+    };
+  }
+  if (/control reaches end of non-void function/.test(m)) {
+    return {
+      title: '函数声明了有返回值，但没 return',
+      tip: '在函数末尾补一个 <span class="k">return 值;</span>。main 函数最后也要写 <span class="k">return 0;</span>。',
+      warn: true,
+    };
+  }
+  if (/variable length array|variable-sized object may not be initialized/.test(m)) {
+    return {
+      title: '数组大小用了变量，且做了初始化',
+      tip: '变长数组不能直接 <span class="k">= {0}</span> 初始化。要么用固定大小，要么用 <span class="k">memset</span> 清零。',
+    };
+  }
+  if (/array index .* is before|array index .* past the end/.test(m)) {
+    // clang 的写法有两种：array of size 5 / type 'int[5]'
+    let n = (m.match(/array of size (\d+)/) || [])[1];
+    if (!n) {
+      const t = m.match(/'[a-z]+\s*\[\s*(\d+)\s*\]'/);
+      n = t ? t[1] : '';
+    }
+    return {
+      title: '数组下标越界了',
+      tip: '数组大小是 ' + (n || '固定的') + '，下标从 <span class="k">0</span> 开始，最大只能到 <span class="k">' + (n ? Number(n) - 1 : 'n-1') + '</span>。检查循环的上界是不是用了 <span class="k">&lt;=</span> 而应该是 <span class="k">&lt;</span>。',
+      warn: true,
+    };
+  }
+  if (/division by zero/.test(m)) {
+    return {
+      title: '除数可能是 0',
+      tip: '做除法前先判断除数不为 0。',
+      warn: true,
+    };
+  }
+  if (/too few arguments to function call|too many arguments/.test(m)) {
+    return {
+      title: '函数调用的参数个数不对',
+      tip: '对照函数定义，看参数是多了还是少了。',
+    };
+  }
+
+  // ---- 兜底 ----
+  return {
+    title: '第 ' + (ln || '?') + ' 行有语法问题',
+    tip: '这个错误我没有现成的翻译。看一下上面原文里 <span class="k">error:</span> 后面的内容，配合箭头指的位置，通常能看出是哪个符号写错了。',
+  };
+}
+
+/* 生成中文解释卡片的 HTML */
+function renderZhHelp(raw) {
+  const items = parseErrors(raw);
+  if (!items.length) return '';
+
+  // 同一条错误可能重复报，按（行号+内容）去重
+  const seen = new Set();
+  const uniq = [];
+  for (const it of items) {
+    const key = it.line + '|' + it.msg;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    uniq.push(it);
+  }
+
+  const rows = uniq.slice(0, 4).map(it => {
+    const ex = explain(it);
+    const isWarn = it.kind === 'warning' || ex.warn;
+    // 标题里已经带了行号的，外层就不再重复"第 N 行"
+    const titleHasLine = /第 \d+ 行/.test(ex.title);
+    const where = it.line ? (titleHasLine ? '' : '第 ' + it.line + ' 行') : '';
+    let codeHtml = '';
+    if (it.code) {
+      codeHtml += '<div class="zh-code">' + esc(it.code);
+      if (it.arrow) {
+        // 箭头行形如 "      |              ^"
+        // 代码正文从 '| ' 之后开始，据此换算出正文里的列位置
+        const barPos = it.arrow.indexOf('|');
+        const caretIdx = it.arrow.indexOf('^');
+        if (caretIdx >= 0 && barPos >= 0) {
+          const offset = Math.max(0, caretIdx - (barPos + 2));
+          codeHtml += '\n<span class="arw">' +
+            ' '.repeat(offset) + '↑ 这里</span>';
+        }
+      }
+      codeHtml += '</div>';
+    }
+    return `<div class="zh-item">
+      <div class="zh-ico ${isWarn ? 'w' : 'e'}">${isWarn ? '!' : '×'}</div>
+      <div class="zh-main">
+        <div class="zh-line${isWarn ? ' warn' : ''}">
+          ${where ? '<b>' + where + '</b>：' : ''}${ex.title}
+        </div>
+        ${codeHtml}
+        <div class="zh-tip">${ex.tip}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const more = uniq.length > 4
+    ? `<div class="zh-more">还有 ${uniq.length - 4} 条类似的错误，先改掉上面这几条，重新编译后它们多半会一起消失</div>`
+    : '';
+
+  return `<div class="zh-help">
+    <div class="hd">中文解释：这些地方要改</div>
+    <div class="bd">${rows}${more}</div>
+  </div>`;
+}
+
+/* ================= 同类加练 ================= */
+let genData = null;
+
+function openGen() {
+  if (!cur) { showError('先打开一个练习，再对它出加练题'); return; }
+  $('#genMask').classList.remove('hidden');
+  $('#genSub').textContent = '按「' + ($('#title').value || cur) + '」的类型生成变式题';
+  $('#genDiff').value = String((metaCache[cur] || {}).difficulty || 1);
+  doGen();
+}
+
+async function doGen() {
+  const list = $('#genList');
+  list.innerHTML = '<div class="gen-empty">正在分析题目类型并生成…</div>';
+  $('#genKind').textContent = '';
+  $('#genTip').textContent = '';
+  try {
+    const r = await api('/api/gen', {
+      name: cur,
+      code: codeEl.value,
+      count: Number($('#genCount').value) || 3,
+      difficulty: Number($('#genDiff').value) || 1,
+    });
+    if (!r || !r.ok) throw new Error((r && r.error) || '出题失败');
+    genData = r;
+    $('#genKind').textContent = '识别为：' + (r.kind || '综合编程');
+    renderGen();
+  } catch (e) {
+    console.error(e);
+    list.innerHTML = '<div class="gen-empty">出题没成功。' +
+      '可能是这道题的输入格式比较特殊，试试换一道题。</div>';
+    $('#genTip').textContent = '出题失败';
+  }
+}
+
+function renderGen() {
+  const list = $('#genList');
+  const vs = (genData && genData.variants) || [];
+  if (!vs.length) {
+    list.innerHTML = '<div class="gen-empty">没有生成出题目</div>';
+    return;
+  }
+  // 默认全部勾选
+  list.innerHTML = vs.map((v, i) => {
+    const okAns = v.verified && v.sample_out;
+    return `<div class="gen-item" data-i="${i}">
+      <input type="checkbox" class="gen-pick" data-i="${i}" checked title="加到练习目录">
+      <div class="gt">${esc(v.title || ('变式' + (i + 1)))}</div>
+      <div class="gmeta">
+        <span>${esc(v.kind || '')}</span>
+        <span>难度 ${v.difficulty || 1}</span>
+        ${v.topics && v.topics.length ? '<span>' + v.topics.map(esc).join(' · ') + '</span>' : ''}
+        <span class="${okAns ? '' : 'bad'}">${okAns ? '样例答案已由原程序实跑验证' : '样例答案未验证，请自行核对'}</span>
+      </div>
+      <div class="gs">${esc(v.statement || '')}</div>
+      ${v.sample_in ? `<div class="gsample">输入：\n${esc(v.sample_in)}</div>` : ''}
+      ${okAns ? `<div class="gsample">输出：\n${esc(v.sample_out)}</div>` : ''}
+      ${v.hint ? `<div class="ghint">提示：${esc(v.hint)}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('.gen-pick').forEach(cb => {
+    cb.onchange = () => {
+      const box = cb.closest('.gen-item');
+      box.classList.toggle('picked', cb.checked);
+      box.classList.toggle('unpicked', !cb.checked);
+      syncPickUI();
+    };
+  });
+  // 点击卡片空白处也能切换勾选
+  list.querySelectorAll('.gen-item').forEach(box => {
+    box.onclick = e => {
+      if (e.target.classList.contains('gen-pick')) return;
+      const cb = box.querySelector('.gen-pick');
+      cb.checked = !cb.checked;
+      cb.onchange();
+    };
+  });
+  syncPickUI();
+}
+
+/* 统计已勾选数量，更新底部按钮与全选框 */
+function syncPickUI() {
+  const boxes = [...document.querySelectorAll('#genList .gen-pick')];
+  const picked = boxes.filter(b => b.checked).length;
+  boxes.forEach(b => {
+    const it = b.closest('.gen-item');
+    it.classList.toggle('picked', b.checked);
+    it.classList.toggle('unpicked', !b.checked);
+  });
+  const all = $('#genAll');
+  all.checked = boxes.length > 0 && picked === boxes.length;
+  all.indeterminate = picked > 0 && picked < boxes.length;
+  const btn = $('#genCreate');
+  btn.disabled = picked === 0;
+  btn.textContent = picked ? `加到练习目录（${picked} 道）` : '加到练习目录';
+  const vs = (genData && genData.variants) || [];
+  const good = vs.filter(v => v.verified && v.sample_out).length;
+  $('#genTip').textContent = picked === 0
+    ? `共 ${vs.length} 道，一道都没勾，先勾选要做的题`
+    : `已选 ${picked}/${vs.length} 道${picked ? '，其中 ' + good + ' 道有实跑验证的标准答案' : ''}`;
+}
+
+$('#genAll').onchange = () => {
+  const v = $('#genAll').checked;
+  document.querySelectorAll('#genList .gen-pick').forEach(cb => { cb.checked = v; });
+  syncPickUI();
+};
+
+$('#btnGen').onclick = openGen;
+$('#genClose').onclick = () => $('#genMask').classList.add('hidden');
+$('#genRefresh').onclick = doGen;
+$('#genCount').onchange = doGen;
+$('#genDiff').onchange = doGen;
+$('#genMask').onclick = e => {
+  if (e.target === $('#genMask')) $('#genMask').classList.add('hidden');
+};
+
+$('#genCreate').onclick = async () => {
+  if (!genData || !genData.variants || !genData.variants.length) return;
+  // 只提交勾选中的题目
+  const picks = [...document.querySelectorAll('#genList .gen-pick')]
+    .filter(cb => cb.checked)
+    .map(cb => genData.variants[Number(cb.dataset.i)])
+    .filter(Boolean);
+  if (!picks.length) {
+    showError('一道都没勾，先在面板里勾选要加的题');
+    return;
+  }
+  const btn = $('#genCreate');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/gen/create', {
+      parent: cur,
+      variants: picks,
+    });
+    if (!r || !r.ok) throw new Error((r && r.error) || '创建失败');
+    files = (r.files || []).map(f => ({
+      ...f,
+      title: f.title || '',
+      done: !!f.done,
+      topics: Array.isArray(f.topics) ? f.topics : [],
+      runs: f.runs || 0,
+      parent: f.parent || '',
+    }));
+    topics = Array.isArray(r.topics) ? r.topics : [];
+    // 拉回新文件的代码，保证能立刻打开
+    await refreshList();
+    renderFiles(); renderTopicFilter();
+    $('#genMask').classList.add('hidden');
+    const first = (r.created || [])[0];
+    if (first) open(first);
+    flash('已加入 ' + (r.created || []).length + ' 道加练题');
+  } catch (e) {
+    console.error(e);
+    showError('加练题没建成，请稍后再试。');
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+/* ================= 打卡热力图 ================= */
+function level(n) {
+  if (n <= 0) return 0;
+  if (n <= 1) return 1;
+  if (n <= 3) return 2;
+  if (n <= 6) return 3;
+  return 4;
+}
+
+async function renderHeat() {
+  const r = await api('/api/heatmap');
+  if (!r || !r.ok) {
+    showError('打卡数据没能加载出来。请关掉黑色终端窗口，重新双击「打开练习本」。');
+    return;
+  }
+  const days = Array.isArray(r.days) ? r.days : [];
+  const marks = Array.isArray(r.month_marks) ? r.month_marks : [];
+
+  $('#cStreak').innerHTML = (r.streak || 0) + '<small>天</small>';
+  $('#cTotal').innerHTML = (r.total || 0) + '<small>次</small>';
+  $('#cDays').innerHTML = (r.active_days || 0) + '<small>天</small>';
+  const doneCount = files.filter(f => f.done).length;
+  $('#cDone').innerHTML = doneCount + '<small>题</small>';
+
+  const found = days.find(d => d.d === r.today);
+  const todayN = found ? (found.n || 0) : 0;
+  const goal = r.goal || 3;
+  $('#goalInput').value = goal;
+  $('#goalHint').textContent = todayN === 0
+    ? '今天还没运行过'
+    : (todayN >= goal ? '今天已完成目标（' + todayN + ' 次）' : '今天 ' + todayN + ' 次，还差 ' + (goal - todayN) + ' 次');
+  $('#todayInfo').textContent = '今天 ' + todayN + ' 次';
+
+  // 月份标注
+  const months = $('#months');
+  const cellW = 16; // 13 + 3
+  months.innerHTML = marks.map(m =>
+    `<span style="left:${(m.index || 0) * cellW}px">${esc(m.label || '')}</span>`
+  ).join('');
+  months.style.width = (Math.ceil(days.length / 7) * cellW) + 'px';
+
+  // 格子：按列铺开，每列 7 天
+  const grid = $('#grid');
+  let html = '';
+  for (let i = 0; i < days.length; i += 7) {
+    html += '<div class="col">';
+    for (let j = i; j < Math.min(i + 7, days.length); j++) {
+      const d = days[j];
+      const cls = d.d === r.today ? ' today' : '';
+      html += `<div class="cell l${level(d.n || 0)}${cls}" data-d="${esc(d.d)}" data-n="${d.n || 0}"></div>`;
+    }
+    html += '</div>';
+  }
+  grid.innerHTML = html;
+
+  // 知识点分布
+  const cnt = {};
+  files.forEach(f => (f.topics || []).forEach(t => { cnt[t] = (cnt[t] || 0) + 1; }));
+  const cloud = $('#topicCloud');
+  const arr = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  cloud.innerHTML = arr.length
+    ? arr.map(t => `<span class="chip">${esc(t)}<b>${cnt[t]}</b></span>`).join('')
+    : '<span style="font-size:13px;color:#5a6472">还没给题目打知识点标签</span>';
+}
+
+/* 热力图悬停提示 */
+const tip = $('#tooltip');
+document.addEventListener('mousemove', e => {
+  const c = e.target.closest && e.target.closest('.cell[data-d]');
+  if (!c) { tip.style.opacity = 0; return; }
+  const [y, m, d] = c.dataset.d.split('-');
+  const n = Number(c.dataset.n);
+  tip.textContent = `${Number(m)}月${Number(d)}日 · ${n ? '跑了 ' + n + ' 次' : '没有练习'}`;
+  tip.style.opacity = 1;
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 180) + 'px';
+  tip.style.top = (e.clientY - 30) + 'px';
+});
+
+$('#goalInput').addEventListener('change', async () => {
+  const g = Number($('#goalInput').value) || 3;
+  await api('/api/goal', {goal: g});
+  renderHeat();
+});
+
+/* ================= 标签页切换 ================= */
+$('#tabCode').onclick = () => {
+  $('#tabCode').classList.add('on'); $('#tabHeat').classList.remove('on');
+  $('#viewCode').classList.remove('hidden'); $('#viewHeat').classList.add('hidden');
+  $('#tooltip').style.opacity = 0;
+};
+$('#tabHeat').onclick = async () => {
+  // 先切页面，再取数据：任何网络问题都不影响切换
+  $('#tabHeat').classList.add('on'); $('#tabCode').classList.remove('on');
+  $('#viewHeat').classList.remove('hidden'); $('#viewCode').classList.add('hidden');
+  try {
+    await refreshList();
+    await renderHeat();
+    await loadPet();
+  } catch (e) {
+    console.error('打卡页加载失败', e);
+    showError('打卡数据没能加载出来。请关掉黑色终端窗口，重新双击「打开练习本」。');
+  }
+};
+
+/* 笔记区折叠 */
+$('#noteHead').onclick = () => {
+  $('#noteHead').classList.toggle('cl');
+  $('#noteBody').classList.toggle('cl');
+};
+
+/* 搜索 */
+$('#search').addEventListener('input', renderFiles);
+
+/* ================= 退出 / 快捷键 ================= */
+$('#btnSave').onclick = () => save(false);
+$('#btnRun').onclick = run;
+$('#btnQuit').onclick = async () => {
+  if (cur) saveCache(cur);
+  await saveMeta(true);
+  await flushSync();
+  await api('/api/quit', {});
+  document.body.innerHTML =
+    '<div style="padding:60px;text-align:center;color:#7d8794;font-size:15px">' +
+    '已退出。可以关掉这个页面，也可以关掉那个黑色终端窗口。</div>';
+};
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(false); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); run(); return; }
+
+  // ⌥↑ / ⌥↓ 快速切换上一个、下一个练习
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    if (!files.length) return;
+    const list = visibleFiles();
+    if (!list.length) return;
+    let i = list.findIndex(f => f.name === cur);
+    if (i < 0) i = 0;
+    else i = e.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length;
+    open(list[i].name);
+  }
+});
+
+window.addEventListener('beforeunload', e => {
+  if (dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ================= 启动 ================= */
+(async () => {
+  const okList = await refreshList();
+  if (!okList) { autoStat(); return; }
+  if (files.length) {
+    try { open(files[0].name); }
+    catch (e) { console.error(e); $('#fname').textContent = '没有打开文件'; autoStat(); }
+  } else {
+    $('#fname').textContent = '没有打开文件';
+    autoStat();
+  }
+})();
+</script>
+</body>
+</html>
